@@ -27,6 +27,7 @@ enum op_t
     EOC = '$', //   end of code
     EOO = ';', //   end of assignment
     OPT = '\0',//   operator
+    OUT = 'tuo',
     IF  = 'fi'
 };
 
@@ -36,7 +37,7 @@ union tree_elem_t
     op_t op;
     const char *var;
 };
-
+//stuct tree_t
 struct tree_node_t
 {
     type_t type;

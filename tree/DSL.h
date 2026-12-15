@@ -12,6 +12,7 @@
 
 #define _SIN(X)     new_node(OP,  (tree_elem_t){.op  = SIN}, NULL, (X))
 #define _MINUS(X)   new_node(OP,  (tree_elem_t){.op  = SUB}, NULL, (X))
+#define _OUT(X)     new_node(OP,  (tree_elem_t){.op  = OUT}, NULL, (X))
 
 #define _ASS(X, Y)  new_node(OP,  (tree_elem_t){.op  = ASS}, (X), (Y))
 #define _IF(X, Y)   new_node(OP,  (tree_elem_t){.op  = IF }, (X), (Y))

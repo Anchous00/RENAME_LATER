@@ -3,3 +3,6 @@
 *.gv
 *.svg
 *.out
+*.asm
+*.bin
+*.html

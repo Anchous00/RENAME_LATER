@@ -97,10 +97,9 @@ void save_node( tree_node_t *node, FILE *file )
             fprintf(file, "%s", node->value.var);
             break;
         case OP:
-            printf("%s", (char*)(&node->value.op));
+            fprintf(file, "%s", (char*)(&node->value.op));
             break;
         default:
-            printf("%s", (char*)(&node->value.op));
             break;
     }
     save_node(node->right, file);

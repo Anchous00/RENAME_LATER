@@ -33,4 +33,10 @@ void log( log_status status, const char* log_message );
 void log_file_open( const char* log_file_name );
 void log_file_close( void );
 
+#define myRED "\x1b[31m"
+#define myWHITE "\x1b[0m"
+#define myGREEN "\x1b[32m"
+#define myYELLOW "\x1b[33m"
+#define myBLUE "\x1b[34m"
+
 #endif
