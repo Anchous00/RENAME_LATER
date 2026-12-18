@@ -14,7 +14,7 @@
 #define _MINUS(X)   new_node(OP,  (tree_elem_t){.op  = SUB}, NULL, (X))
 
 
-#define _VARD(X)    new_node(OP,  (tree_elem_t){.op  = VAR_D}, NULL, (X))
+#define _VARD(X, Y)    new_node(OP,  (tree_elem_t){.op  = VAR_D}, (X), (Y))
 #define _OUT(X)     new_node(OP,  (tree_elem_t){.op  = OUT}, NULL, (X))
 #define _ASS(X, Y)  new_node(OP,  (tree_elem_t){.op  = ASS}, (X), (Y))
 #define _IF(X, Y)   new_node(OP,  (tree_elem_t){.op  = IF }, (X), (Y))
@@ -31,11 +31,13 @@
 #define _EOO()      new_node(OP,  (tree_elem_t){.op  = EOO}, NULL, NULL)
 #define _EOC()      new_node(OP,  (tree_elem_t){.op  = EOC}, NULL, NULL)
 
-#define _FUNCD(PARAMS, BODY)new_node(OP,  (tree_elem_t){.op  = FUNC_D}, (PARAMS), (BODY))
+#define _FUNC(X, Y, Z)      new_node(FUNC,(tree_elem_t){.var = strdup(X)}, (Y), (Z))
+#define _FUNCD(X)           new_node(OP,  (tree_elem_t){.op  = FUNC_D}, NULL, (X))
+#define _PARAM(NEXT, PRM)   new_node(OP,  (tree_elem_t){.op  = PARAM }, (NEXT), (PRM))
+#define _RET(X)             new_node(OP, (tree_elem_t) {.op = RET}, NULL, (X))
 
-#define _DR     diff(node->right)
-#define _DL     diff(node->left)
-#define _CR     node_copy(node->right)
-#define _CL     node_copy(node->left)
+#define _CALL(NAME, ARGS)   new_node(OP, (tree_elem_t){.op = CALL}, (NAME), (ARGS))
+#define _COMA()             new_node(OP, (tree_elem_t){.op = COMA}, NULL, NULL)
+#define _ARG(NEXT, ARGS)    new_node(OP, (tree_elem_t){.op = ARG},  (NEXT), (ARGS))
 
 #endif

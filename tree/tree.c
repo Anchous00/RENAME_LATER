@@ -15,6 +15,9 @@ tree_node_t* new_node( type_t type, tree_elem_t val, tree_node_t *left, tree_nod
         case VAR:
             node->value.var = val.var;
             break;
+        case FUNC:
+            node->value.var = val.var;
+            break;
         case OP:
             node->value.op  = val.op;
             break;
@@ -35,7 +38,7 @@ tree_node_t* node_copy( tree_node_t *node )
         return NULL;
     if (node->type == OP)
         return new_node(node->type, (tree_elem_t){.op = node->value.op}, node_copy(node->left), node_copy(node->right));
-    if (node->type == VAR)
+    if (node->type == VAR || node->type == FUNC)
         return new_node(node->type, (tree_elem_t){.var = strdup(node->value.var)}, node_copy(node->left), node_copy(node->right));
     return new_node(node->type, node->value, node_copy(node->left), node_copy(node->right));
 }
@@ -54,8 +57,10 @@ void destroy_node( tree_node_t **node )
         return;
     destroy_node(&((*node)->left));
     destroy_node(&((*node)->right));
+// printf("\ndeleting node type %d val ", (*node)->type);
+// print_node_value( *node );
 
-    if ((*node)->type == VAR)
+    if ((*node)->type == VAR || (*node)->type == FUNC)
         free(*((void**)&((*node)->value)));
     free((*node));
     (*node)->value = (tree_elem_t){0};
@@ -89,6 +94,7 @@ void save_node( tree_node_t *node, FILE *file )
         case NUM:
             fprintf(file, "%d", node->value.num);
             break;
+        case FUNC:
         case VAR:
             fprintf(file, "%s", node->value.var);
             break;
@@ -165,6 +171,7 @@ bool draw_node( tree_node_t *node, FILE *graph, size_t rank )
             fprintf(graph, "%s", (char*)(&node->value.op));
             break;
         case VAR:
+        case FUNC:
         fprintf(graph, "%s", node->value.var);
             break;
         case NUM:
@@ -216,6 +223,7 @@ void print_node_value( const tree_node_t *node )
         case NUM:
             printf("%d", node->value.num);
             break;
+        case FUNC:
         case VAR:
             printf("%s", node->value.var);
             break;

@@ -11,7 +11,8 @@ enum type_t
 {
     VAR = 0,
     NUM = 1,
-    OP  = 2
+    OP  = 2,
+    FUNC = 3
 };
 
 enum op_t
@@ -34,6 +35,11 @@ enum op_t
     MORE    = 'erom',
     LESS    = 'ssel',
     FUNC_D  = 'cnuf',
+    PARAM   = 'mrp',
+    CALL    = 'llac',
+    COMA    = ',',
+    ARG     = 'gra',
+    RET     = 'ter'
 };
 
 union tree_elem_t

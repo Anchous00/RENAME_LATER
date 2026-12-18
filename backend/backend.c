@@ -1,5 +1,6 @@
 #include "backend.h"
 
+
 void generate_asm_code( tree_node_t *root, hash_table_t hash_table )
 {
     FILE *output_file = fopen("code.asm", "w");
@@ -8,6 +9,43 @@ void generate_asm_code( tree_node_t *root, hash_table_t hash_table )
     fprintf(output_file, ";my code\n");
     translate_node(root, output_file, hash_table);
     fprintf(output_file, "HALT\n");
+    generate_functions(root, output_file, hash_table);
+
+
+    return;
+}
+
+void generate_functions( tree_node_t *node, FILE *file, hash_table_t hash_table )
+{
+    if (node == NULL)
+        return;
+    int index = 0;
+    if (node->type == OP)
+    {
+        switch (node->value.op)
+        {
+            case FUNC_D:
+                print_node_value(node);
+                index = find_variable(hash_table, node->right->value.var);
+                fprintf(file, ":%d\n", index);
+                generate_functions(node->right->left, file, hash_table);
+                translate_node(node->right->right, file, hash_table);
+                break;
+            case PARAM:
+                generate_functions(node->left, file, hash_table);
+                generate_functions(node->right, file, hash_table);
+                break;
+            default:
+                generate_functions(node->left, file, hash_table);
+                generate_functions(node->right, file, hash_table);
+                break;
+        }
+    }
+    else if (node->type == VAR)
+    {
+        index = find_variable(hash_table, node->value.var);
+        fprintf(file, "POP [%d]\n", index);
+    }
 
     return;
 }
@@ -103,6 +141,19 @@ void translate_node( tree_node_t *node, FILE *file, hash_table_t hash_table )
                     break;
                 case VAR_D:
                     translate_node(node->right, file, hash_table);
+                    break;
+                case CALL:
+                    index = find_variable(hash_table, node->left->value.var);
+                    translate_node(node->right, file, hash_table);
+                    fprintf(file, "CALL :%d\n", index);
+                    break;
+                case ARG:
+                    translate_node(node->right, file, hash_table);
+                    translate_node(node->left, file, hash_table);
+                    break;
+                case RET:
+                    translate_node(node->right, file, hash_table);
+                    fprintf(file, "RET\n");
                     break;
                 default:
                     break;
