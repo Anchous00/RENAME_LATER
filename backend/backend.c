@@ -1,71 +1,108 @@
 #include "backend.h"
 
-void generate_asm_code( tree_node_t *root )
+void generate_asm_code( tree_node_t *root, hash_table_t hash_table )
 {
     FILE *output_file = fopen("code.asm", "w");
     if (output_file == NULL)
         return;
     fprintf(output_file, ";my code\n");
-    translate_node(root, output_file);
+    translate_node(root, output_file, hash_table);
     fprintf(output_file, "HALT\n");
 
     return;
 }
 
-void translate_node( tree_node_t *node, FILE *file )
+void translate_node( tree_node_t *node, FILE *file, hash_table_t hash_table )
 {
     if (node == NULL)
         return;
-
+    int index = 0;
     switch (node->type)
     {
         case NUM:
             fprintf(file, "PUSH %d\n", node->value.num);
             break;
         case VAR:
-            fprintf(file, "PUSH [%d]\n", node->value.var[0]); //FIXME -
+            index = find_variable(hash_table, node->value.var);
+            fprintf(file, "PUSH [%d]\n", index);
             break;
         case OP:
             switch (node->value.op)
             {
                 case ADD:
-                    translate_node(node->left, file);
-                    translate_node(node->right, file);
+                    translate_node(node->left, file, hash_table);
+                    translate_node(node->right, file, hash_table);
                     fprintf(file, "ADD\n");
                     break;
                 case MUL:
-                    translate_node(node->left, file);
-                    translate_node(node->right, file);
+                    translate_node(node->left, file, hash_table);
+                    translate_node(node->right, file, hash_table);
                     fprintf(file, "MUL\n");
                     break;
                 case DIV:
-                    translate_node(node->left, file);
-                    translate_node(node->right, file);
+                    translate_node(node->left, file, hash_table);
+                    translate_node(node->right, file, hash_table);
                     fprintf(file, "DIV\n");
                     break;
                 case SUB:
-                    translate_node(node->right, file);
-                    translate_node(node->left, file);
+                    translate_node(node->right, file, hash_table);
+                    translate_node(node->left, file, hash_table);
+                    if (node->left == NULL)
+                        fprintf(file, "PUSH 0\n");
                     fprintf(file, "SUB\n");
                     break;
                 case ASS:
-                    translate_node(node->right, file);
-                    fprintf(file, "POP [%d]\n", node->left->value.var[0]);
+                    translate_node(node->right, file, hash_table);
+                    index = find_variable(hash_table, node->left->value.var);
+                    fprintf(file, "POP [%d]\n", index);
                     break;
                 case OPT:
-                    translate_node(node->left, file);
-                    translate_node(node->right, file);
+                    translate_node(node->left, file, hash_table);
+                    translate_node(node->right, file, hash_table);
                     break;
                 case OUT:
-                    translate_node(node->right, file);
+                    translate_node(node->right, file, hash_table);
                     fprintf(file, "OUT\n");
                     break;
                 case IF:
                     fprintf(file, "PUSH 0\n");
-                    translate_node(node->left, file);
-                    fprintf(file, "JB :%p\n", node);
-                    translate_node(node->right, file);
+                    translate_node(node->left, file, hash_table);
+                    fprintf(file, "JE :%p\n", node);
+                    translate_node(node->right, file, hash_table);
                     fprintf(file, ":%p\n", node);
+                    break;
+                case EQAL:
+                    translate_node(node->left, file, hash_table);
+                    translate_node(node->right, file, hash_table);
+                    fprintf(file, "JNE :%p\n", node->left);
+                    fprintf(file, "PUSH 1\n");
+                    fprintf(file, "JUMP :%p\n", node->right);
+                    fprintf(file, ":%p\n", node->left);
+                    fprintf(file, "PUSH 0\n");
+                    fprintf(file, ":%p\n", node->right);
+                    break;
+                case MORE:
+                    translate_node(node->left, file, hash_table);
+                    translate_node(node->right, file, hash_table);
+                    fprintf(file, "JA :%p\n", node->left);
+                    fprintf(file, "PUSH 1\n");
+                    fprintf(file, "JUMP :%p\n", node->right);
+                    fprintf(file, ":%p\n", node->left);
+                    fprintf(file, "PUSH 0\n");
+                    fprintf(file, ":%p\n", node->right);
+                    break;
+                case LESS:
+                    translate_node(node->left, file, hash_table);
+                    translate_node(node->right, file, hash_table);
+                    fprintf(file, "JB :%p\n", node->left);
+                    fprintf(file, "PUSH 1\n");
+                    fprintf(file, "JUMP :%p\n", node->right);
+                    fprintf(file, ":%p\n", node->left);
+                    fprintf(file, "PUSH 0\n");
+                    fprintf(file, ":%p\n", node->right);
+                    break;
+                case VAR_D:
+                    translate_node(node->right, file, hash_table);
                     break;
                 default:
                     break;

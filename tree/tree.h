@@ -16,28 +16,33 @@ enum type_t
 
 enum op_t
 {
-    ADD = '+',
-    SUB = '-',
-    MUL = '*',
-    DIV = '/',
-    SIN = 'nis',
-    ASS = '=', //   assignment
-    BRO = '(', //   bracket open
-    BRC = ')', //   bracket closed
-    EOC = '$', //   end of code
-    EOO = ';', //   end of assignment
-    OPT = '\0',//   operator
-    OUT = 'tuo',
-    IF  = 'fi'
+    ADD     = '+',
+    SUB     = '-',
+    MUL     = '*',
+    DIV     = '/',
+    SIN     = 'nis',
+    ASS     = '=', //   assignment
+    BRO     = '(', //   bracket open
+    BRC     = ')', //   bracket closed
+    EOC     = '$', //   end of code
+    EOO     = ';', //   end of assignment
+    OPT     = 'tpo',//   operator
+    OUT     = 'tuo',
+    IF      = 'fi',
+    VAR_D   = 'rav',
+    EQAL    = '~',
+    MORE    = 'erom',
+    LESS    = 'ssel',
+    FUNC_D  = 'cnuf',
 };
 
 union tree_elem_t
 {
     int num;
     op_t op;
-    const char *var;
+    char *var;
 };
-//stuct tree_t
+
 struct tree_node_t
 {
     type_t type;
@@ -55,6 +60,7 @@ tree_node_t* node_copy( tree_node_t *node );
 void tree_draw_graph( tree_node_t *root                           );
 bool draw_node      ( tree_node_t *node, FILE *graph, size_t rank );
 void show_tree( tree_node_t *root );
+void show_forest( tree_node_t **les, int len );
 
 void save_tree( tree_node_t *root, const char *filename );
 void save_node( tree_node_t *node, FILE *file           );

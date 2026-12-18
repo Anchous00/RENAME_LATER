@@ -12,14 +12,17 @@
 
 #define _SIN(X)     new_node(OP,  (tree_elem_t){.op  = SIN}, NULL, (X))
 #define _MINUS(X)   new_node(OP,  (tree_elem_t){.op  = SUB}, NULL, (X))
-#define _OUT(X)     new_node(OP,  (tree_elem_t){.op  = OUT}, NULL, (X))
 
+
+#define _VARD(X)    new_node(OP,  (tree_elem_t){.op  = VAR_D}, NULL, (X))
+#define _OUT(X)     new_node(OP,  (tree_elem_t){.op  = OUT}, NULL, (X))
 #define _ASS(X, Y)  new_node(OP,  (tree_elem_t){.op  = ASS}, (X), (Y))
 #define _IF(X, Y)   new_node(OP,  (tree_elem_t){.op  = IF }, (X), (Y))
-// #define _COS(X)     new_node(OP,  (tree_elem_t){.op  = COS}, NULL, (X))
-// #define _LN(X)      new_node(OP,  (tree_elem_t){.op  = LN }, NULL, (X))
-// #define _SH(X)      new_node(OP,  (tree_elem_t){.op  = SH }, NULL, (X))
-// #define _CH(X)      new_node(OP,  (tree_elem_t){.op  = CH }, NULL, (X))
+
+#define _EQAL(X, Y)   new_node(OP,  (tree_elem_t){.op  = EQAL }, (X), (Y))
+#define _LESS(X, Y)   new_node(OP,  (tree_elem_t){.op  = LESS }, (X), (Y))
+#define _MORE(X, Y)   new_node(OP,  (tree_elem_t){.op  = MORE }, (X), (Y))
+
 #define _BRO()      new_node(OP,  (tree_elem_t){.op  = BRO}, NULL, NULL)
 #define _BRC()      new_node(OP,  (tree_elem_t){.op  = BRC}, NULL, NULL)
 
@@ -27,6 +30,8 @@
 
 #define _EOO()      new_node(OP,  (tree_elem_t){.op  = EOO}, NULL, NULL)
 #define _EOC()      new_node(OP,  (tree_elem_t){.op  = EOC}, NULL, NULL)
+
+#define _FUNCD(PARAMS, BODY)new_node(OP,  (tree_elem_t){.op  = FUNC_D}, (PARAMS), (BODY))
 
 #define _DR     diff(node->right)
 #define _DL     diff(node->left)

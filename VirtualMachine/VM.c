@@ -477,9 +477,9 @@ void list_bytecode( processor_t *proc, size_t code_size )
 
     for (size_t i = 0; i < code_size; i++)
     {
-        int ram = 0, current = 0;
+        int ram = 0;
         byte cmd = proc->buffer[i] & COMMAND_MASK;
-        if (i == proc->ip) current = 1;
+        //if (i == proc->ip) current = 1;
 
         fprintf(listing, "%9zu|", i);
         fprintf(listing, "%8d|", proc->buffer[i]);

@@ -1,5 +1,5 @@
 #include "tree.h"
-
+//TODO читалка + отдельно фронтенд бэкенд
 
 tree_node_t* new_node( type_t type, tree_elem_t val, tree_node_t *left, tree_node_t *right )
 {
@@ -54,9 +54,7 @@ void destroy_node( tree_node_t **node )
         return;
     destroy_node(&((*node)->left));
     destroy_node(&((*node)->right));
-    //printf("node type %d\n", (*node)->type);
-    //printf("node value %d\n", (*node)->value);
-    //printf("%d ", (*node)->type);
+
     if ((*node)->type == VAR)
         free(*((void**)&((*node)->value)));
     free((*node));
@@ -86,8 +84,6 @@ void save_node( tree_node_t *node, FILE *file )
     {
         return;
     }
-    fprintf(file, "(");
-    save_node(node->left, file);
     switch (node->type)
     {
         case NUM:
@@ -102,6 +98,8 @@ void save_node( tree_node_t *node, FILE *file )
         default:
             break;
     }
+    fprintf(file, "(");
+    save_node(node->left, file);
     save_node(node->right, file);
     fprintf(file, ")");
 
@@ -185,6 +183,18 @@ bool draw_node( tree_node_t *node, FILE *graph, size_t rank )
     return 1;
 }
 
+
+void show_forest( tree_node_t **les, int len )
+{
+    log_file_open("reports/log.html");
+    for (int i = 0; i < len; i++)
+        tree_draw_graph(les[i]);
+    log_file_close();
+
+    system("xdg-open reports/log.html");
+
+    return;
+}
 void show_tree( tree_node_t *root )
 {
     log_file_open("reports/log.html");

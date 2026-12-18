@@ -1,27 +1,51 @@
 #include "frontend.h"
 
-names_table_t table = {};
-
-tree_node_t* GetG( tree_node_t **lexs)
+bool check_node( tree_node_t *node, type_t type, tree_elem_t value )
 {
-    size_t p = 0;
-    tree_node_t *val = GetOperators(lexs, &p);
-    if (lexs[p]->type == OP && lexs[p]->value.op == EOC)
+    if (node->type == type)
+    {
+        switch (type)
+        {
+            case NUM:
+                return value.num == node->value.num;
+            case OP:
+           // printf("comparing %c %c, res %d\n", value.op, node->value.op, value.op == node->value.op);
+                return value.op == node->value.op;
+            case VAR:
+                return !strcmp(node->value.var, value.var);
+            default:
+                break;
+        }
+    }
+
+    return false;
+}
+
+int find_variable( hash_table_t hash_table, char *var_name )
+{
+    hash_t hash = djb2(var_name, strlen(var_name));
+    for (int i = 0; i < (int)hash_table.size; i++)
+        if (hash == hash_table.hashes[i])
+            return i;
+    return -1;
+}
+
+tree_node_t* GetG( syntax_analizer_t *analizer )
+{
+    analizer->p = 0;
+    tree_node_t *val = GetOperators(analizer);
+    if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = EOC}))
         return val;
-    SyntaxError("$", lexs, &p);
+    SyntaxError("$", analizer);
 
     return 0;
 }
 
-tree_node_t* GetOperators( tree_node_t **lexs, size_t *p )
+tree_node_t* GetOperators( syntax_analizer_t *analizer )
 {
-    tree_node_t *node = GetOperator(lexs, p);
-
-    if (node == NULL)
-        SyntaxError("operator", lexs, p);
-
+    tree_node_t *node = NULL;
     tree_node_t *node_tmp = NULL;
-    while ((node_tmp = GetOperator(lexs, p)) != NULL)
+    while ((node_tmp = GetOperator(analizer)) != NULL)
     {
         node = _OPT(node, node_tmp);
     }
@@ -29,212 +53,275 @@ tree_node_t* GetOperators( tree_node_t **lexs, size_t *p )
     return node;
 }
 
-tree_node_t* GetOperator( tree_node_t **lexs, size_t *p )
+tree_node_t* GetOperator( syntax_analizer_t *analizer )
 {
-    tree_node_t *node = GetA(lexs, p);
+    tree_node_t *node = GetA(analizer);
     if (node == NULL)
     {
-        node = GetIf(lexs, p);
+        node = GetIf(analizer);
         if (node == NULL)
         {
-            if (lexs[*p]->type == OP && lexs[*p]->value.op == OUT)
+            node = GetOut(analizer);
+            if (node == NULL)
             {
-            (*p)++;
-            return _OUT(GetP(lexs, p));
-    }
+                return GetVarDeclaration(analizer);
+            }
         }
     }
+
     return node;
 }
 
-tree_node_t* GetA( tree_node_t **lexs, size_t *p )
+// tree_node_t* GetFuncDeclaration( syntax_analizer_t *analizer )
+// {
+//     if (!check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = FUNC_D}))
+//         return NULL;
+//     analizer->p++;
+//
+// }
+
+tree_node_t* GetVarDeclaration( syntax_analizer_t *analizer )
 {
-    tree_node_t *lval = GetV(lexs, p);
+    if (!check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = VAR_D}))
+        return NULL;
+    analizer->p++;
+    if (analizer->lexs[analizer->p]->type == VAR)
+    {
+        if (find_variable(analizer->var_table, analizer->lexs[analizer->p]->value.var) != -1)
+        {
+            printf("Syntax error: double declaration of variable %s", analizer->lexs[analizer->p]->value.var);
+        }
+        analizer->var_table.hashes[analizer->var_table.size++] = djb2(analizer->lexs[analizer->p]->value.var, strlen(analizer->lexs[analizer->p]->value.var));
+        return _VARD(GetA(analizer));
+    }
+    SyntaxError("variable declaration", analizer);
+
+    return NULL;
+}
+
+tree_node_t* GetA( syntax_analizer_t *analizer )
+{
+    tree_node_t *lval = GetV(analizer);
     if (lval == NULL)
         return NULL;
-    if (lexs[*p]->type != OP || lexs[*p]->value.op != ASS)
+    if (find_variable(analizer->var_table, lval->value.var) == -1)
+    {
+        SyntaxError("declared variable", analizer);
+    }
+    if (!check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = ASS}))
         return NULL;
 
-    (*p)++;
+    analizer->p++;
 
-    tree_node_t *rval = GetE(lexs, p);
+    tree_node_t *rval = GetC(analizer);
 
-    if (lexs[*p]->type != OP || lexs[*p]->value.op != EOO)
+    if (!check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = EOO}))
         return NULL;
 
-    (*p)++;
+    analizer->p++;
 
     return _ASS(lval, rval);
 }
 
-tree_node_t* GetIf( tree_node_t **lexs, size_t *p )
+tree_node_t* GetOut( syntax_analizer_t *analizer )
 {
-    if (lexs[*p]->type == OP && lexs[*p]->value.op == IF)
+    if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = OUT}))
     {
-        (*p)++;
-        if (lexs[*p]->type == OP && lexs[*p]->value.op == BRO)
+        analizer->p++;
+        return _OUT(GetP(analizer));
+    }
+    return NULL;
+}
+
+tree_node_t* GetIf( syntax_analizer_t *analizer )
+{
+    if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = IF}))
+    {
+        analizer->p++;
+        if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = BRO}))
         {
-            (*p)++;
-            tree_node_t *condition = GetE(lexs, p);
-            if (lexs[*p]->type == OP && lexs[*p]->value.op == BRC)
+            analizer->p++;
+            tree_node_t *condition = GetC(analizer);
+            if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = BRC}))
             {
-                (*p)++;
-                if (lexs[*p]->value.op == BRO)
+                analizer->p++;
+                if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = BRO}))
                 {
-                    (*p)++;
-                    tree_node_t *statement = GetOperators(lexs, p);
-                    if (lexs[*p]->value.op == BRC)
+                    analizer->p++;
+                    tree_node_t *statement = GetOperators(analizer);
+                    if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = BRC}))
                     {
-                        (*p)++;
+                        analizer->p++;
                         return _IF(condition, statement);
                     }
-                    SyntaxError(")", lexs, p);
+                    SyntaxError(")", analizer);
                 }
-                SyntaxError("(", lexs, p);
+                SyntaxError("(", analizer);
             }
-            SyntaxError(")", lexs, p);
+            SyntaxError(")", analizer);
         }
-        SyntaxError("(", lexs, p);
+        SyntaxError("(", analizer);
     }
 
     return NULL;
 }
 
-tree_node_t* GetE( tree_node_t **lexs, size_t *p )
+tree_node_t* GetC( syntax_analizer_t *analizer )
 {
     tree_node_t *val = NULL;
-    val = GetT(lexs, p);
+    val = GetE(analizer);
 
-    while ((lexs[*p]->type == OP && lexs[*p]->value.op == ADD) ||
-           (lexs[*p]->type == OP && lexs[*p]->value.op == SUB))
+    while (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = MORE})||
+           check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = LESS})||
+           check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = EQAL}))
     {
         int sign = 0;
-        if (lexs[*p]->value.op == ADD)
+        if (analizer->lexs[analizer->p]->value.op == MORE)
             sign = 1;
-        else if (lexs[*p]->value.op == SUB)
+        else if (analizer->lexs[analizer->p]->value.op == LESS)
             sign = -1;
-        (*p)++;
+        analizer->p++;
 
-        tree_node_t *val2 = GetT(lexs, p);
+        tree_node_t *val2 = GetE(analizer);
         tree_node_t *V = NULL;
 
         if (sign == 1)
-            V = new_node(OP,  (tree_elem_t){.op  = ADD}, val, val2);
+            V = _MORE(val, val2);
         else if (sign == -1)
-            V = new_node(OP,  (tree_elem_t){.op  = SUB}, val, val2);
+            V = _LESS(val, val2);
+        else
+            V = _EQAL(val, val2);
         val = V;
     }
 
     return val;
-
 }
 
-tree_node_t* GetT( tree_node_t **lexs, size_t *p )
+tree_node_t* GetE( syntax_analizer_t *analizer )
 {
     tree_node_t *val = NULL;
-    val = GetF(lexs, p);
-    while ((lexs[*p]->type == OP && lexs[*p]->value.op == MUL) ||
-           (lexs[*p]->type == OP && lexs[*p]->value.op == DIV))
+    val = GetT(analizer);
+
+    while (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = ADD})||
+           check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = SUB}))
+    {
+        int sign = 0;
+        if (analizer->lexs[analizer->p]->value.op == ADD)
+            sign = 1;
+        else if (analizer->lexs[analizer->p]->value.op == SUB)
+            sign = -1;
+        analizer->p++;
+
+        tree_node_t *val2 = GetT(analizer);
+        tree_node_t *V = NULL;
+
+        if (sign == 1)
+            V = _ADD(val, val2);
+        else if (sign == -1)
+            V = _SUB(val, val2);
+        val = V;
+    }
+
+    return val;
+}
+
+tree_node_t* GetT( syntax_analizer_t *analizer )
+{
+    tree_node_t *val = NULL;
+    val = GetF(analizer);
+    while (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = MUL}) ||
+           check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = DIV}))
     {
         int op = 0;
-        if (lexs[*p]->value.op == MUL)
+        if (analizer->lexs[analizer->p]->value.op == MUL)
             op = 1;
-        else if (lexs[*p]->value.op == DIV)
+        else if (analizer->lexs[analizer->p]->value.op == DIV)
             op = -1;
-        (*p)++;
-        tree_node_t *val2 = GetF(lexs, p);
+        analizer->p++;
+        tree_node_t *val2 = GetF(analizer);
         tree_node_t *V = NULL;
 
         if (op == 1)
-            V = new_node(OP,  (tree_elem_t){.op  = MUL}, val, val2);
+            V = _MUL(val, val2);
         else if (op == -1)
-            V = new_node(OP,  (tree_elem_t){.op  = DIV}, val, val2);
+            V = _DIV(val, val2);
         val = V;
     }
 
     return val;
 }
 
-tree_node_t* GetF( tree_node_t **lexs, size_t *p )
+tree_node_t* GetF( syntax_analizer_t *analizer )
 {
-    if (lexs[*p]->type == OP && lexs[*p]->value.op == SUB)
+    if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = SUB}))
     {
-        (*p)++;
-        return _MINUS(GetP(lexs, p));
+        analizer->p++;
+        return _MINUS(GetP(analizer));
     }
-    if (lexs[*p]->type == OP && lexs[*p]->value.op == SIN)
+    if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = SIN}))
     {
-        (*p)++;
-        return _SIN(GetP(lexs, p));
+        analizer->p++;
+        return _SIN(GetP(analizer));
     }
 
 
-    return GetP(lexs, p);
+    return GetP(analizer);
 }
 
-tree_node_t* GetP( tree_node_t **lexs, size_t *p )
+tree_node_t* GetP( syntax_analizer_t *analizer )
 {
     tree_node_t *val = NULL;
-    if (lexs[*p]->type == OP && lexs[*p]->value.op == BRO)
+    if (check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = BRO}))
     {
-        (*p)++;
-        val = GetE(lexs, p);
-        if (lexs[*p]->type != OP || lexs[*p]->value.op != BRC)
+        analizer->p++;
+        val = GetC(analizer);
+        if (!check_node(analizer->lexs[analizer->p], OP, tree_elem_t{.op = BRC}))
         {
-            SyntaxError(")", lexs, p);
+            SyntaxError(")", analizer);
         }
-        (*p)++;
+        analizer->p++;
     }
     else
     {
-        val = GetOperand(lexs, p);
+        val = GetOperand(analizer);
     }
 
     return val;
 }
 
-tree_node_t* GetOperand( tree_node_t **lexs, size_t *p )
+tree_node_t* GetOperand( syntax_analizer_t *analizer )
 {
-    tree_node_t *node = GetV(lexs, p);
+    tree_node_t *node = GetV(analizer);
     if (node == NULL)
     {
-        node = GetN(lexs, p);
+        node = GetN(analizer);
         if (node == NULL)
-            SyntaxError("variable name or numeric constant", lexs, p);
+            SyntaxError("variable name or numeric constant", analizer);
     }
     return node;
 }
 
-tree_node_t* GetV( tree_node_t **lexs, size_t *p )
+tree_node_t* GetV( syntax_analizer_t *analizer )
 {
-    if (lexs[*p]->type == VAR)
-        return _VAR(lexs[(*p)++]->value.var);
+    if (analizer->lexs[analizer->p]->type == VAR)
+        return _VAR(analizer->lexs[analizer->p++]->value.var);
 
     return NULL;
 }
 
-tree_node_t* GetN( tree_node_t **lexs, size_t *p )
+tree_node_t* GetN( syntax_analizer_t *analizer )
 {
-    if (lexs[*p]->type == NUM)
-        return _NUM(lexs[(*p)++]->value.num);
+    if (analizer->lexs[analizer->p]->type == NUM)
+        return _NUM(analizer->lexs[analizer->p++]->value.num);
 
     return NULL;
 }
 
-void SyntaxError( const char *expected, tree_node_t **lexs, size_t *p)
+void SyntaxError( const char *expected, syntax_analizer_t *analizer )
 {
-    printf("ERROR: expected %s, got <> on  pos %zu\n", expected, *p);
-    printf("node type %d value ", lexs[*p]->type);
-    print_node_value(lexs[*p]);
-    // int i = 0;
-    // printf("%s\n", str);
-    // for (i = 0; i < p; i++)
-    //     printf("-");
-    // printf("^");
-    // for (i = i + 1; i < (int)strlen(str); i++)
-    //     printf("-");
-    // printf("\n");
-
+    printf("ERROR: expected %s, got <> on  pos %zu\n", expected, analizer->p);
+    printf("node type %d value ", analizer->lexs[analizer->p]->type);
+    print_node_value(analizer->lexs[analizer->p]);
 
     exit(0);
 }
@@ -314,6 +401,18 @@ tree_node_t** analize_lexems( int len, char *str )
         }
         if (is_alpha(str[i]))
         {
+            if (strncmp("var", str + i, 3) == 0)
+            {
+                lexems[op++] = _VARD(NULL);
+                i += 3;
+                continue;
+            }
+            if (strncmp("func", str + i, 4) == 0)
+            {
+                lexems[op++] = _FUNCD(NULL, NULL);
+                i += 4;
+                continue;
+            }
             if (strncmp("if(", str + i, 3) == 0)
             {
                 lexems[op++] = _IF(NULL, NULL);
@@ -360,6 +459,12 @@ tree_node_t** analize_lexems( int len, char *str )
                 lexems[op++] = _DIV(NULL, NULL);
                 break;
             case '=':
+                // if (strncmp("==", str + i, 2) == 0)
+                // {
+                //     lexems[op++] = _EQAL(NULL, NULL);
+                //     i += 2;
+                //     break;
+                // }
                 lexems[op++] = _ASS(NULL, NULL);
                 break;
             case '(':
@@ -370,6 +475,15 @@ tree_node_t** analize_lexems( int len, char *str )
                 break;
             case ';':
                 lexems[op++] = _EOO();
+                break;
+            case '>':
+                lexems[op++] = _MORE(NULL, NULL);
+                break;
+            case '<':
+                lexems[op++] = _LESS(NULL, NULL);
+                break;
+            case '~':
+                lexems[op++] = _EQAL(NULL, NULL);
                 break;
             default:
                 break;
